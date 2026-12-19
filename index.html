@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlainToken: create an ERC-20 token on Base with nothing hidden</title>
+<meta name="description" content="Create a fixed-supply ERC-20 token on Base in one transaction. No owner, no later minting, no fee on transfers. The whole contract is ten functions you can read.">
+<link rel="canonical" href="https://mohammadghsemi123.github.io/plaintoken/">
+<meta property="og:title" content="PlainToken: a token with nothing hidden">
+<meta property="og:description" content="Create a fixed-supply ERC-20 token on Base in one transaction. No owner, no later minting, no fee on transfers.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://mohammadghsemi123.github.io/plaintoken/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;700&family=Atkinson+Hyperlegible+Next:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root { --ink: #000; --paper: #fff; --band: #f1f3f6; --rule: #c7ccd4; --blue: #0052ff; --blue-deep: #0039b3; --muted: #4a5160; --bad: #b3261e;
+  --sans: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", Verdana, system-ui, sans-serif; --mono: "Atkinson Hyperlegible Mono", ui-monospace, Menlo, Consolas, monospace; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1.0625rem/1.5 var(--sans); }
+a { color: var(--blue-deep); text-underline-offset: 0.15em; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.wrap { max-width: 70rem; margin: 0 auto; padding: 0 1.25rem; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.1rem 0; border-bottom: 1px solid var(--ink); }
+.mark { font-weight: 800; font-size: 1.25rem; letter-spacing: -0.01em; }
+.who { font: 400 0.9375rem/1.3 var(--mono); color: var(--muted); overflow-wrap: anywhere; text-align: right; }
+h1 { font-size: clamp(2.5rem, 7vw, 4.75rem); line-height: 0.98; letter-spacing: -0.035em; font-weight: 800; margin: 3rem 0 1.25rem; max-width: 14ch; }
+.lede { font-size: 1.25rem; line-height: 1.45; max-width: 38rem; margin: 0 0 2.75rem; }
+.notice { border: 1px solid var(--bad); color: var(--bad); padding: 0.8rem 1rem; margin: 1.25rem 0 0; }
+.bench { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 2.5rem; align-items: start; }
+h2 { font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.015em; font-weight: 800; margin: 0 0 1.1rem; }
+.field { margin: 0 0 1.05rem; }
+.field label { display: block; font-weight: 600; margin: 0 0 0.3rem; }
+.field input { width: 100%; font: 400 1.0625rem/1.3 var(--sans); color: var(--ink); background: var(--paper); border: 1px solid var(--ink); border-radius: 2px; padding: 0.7rem 0.75rem; }
+.field input.addr { font-family: var(--mono); font-size: 0.9375rem; }
+.field input[aria-invalid="true"] { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
+.hint { font-size: 0.9375rem; color: var(--muted); margin: 0.3rem 0 0; }
+.pair { display: grid; grid-template-columns: 1fr 7rem; gap: 1rem; }
+.go { width: 100%; font: 800 1.125rem/1.2 var(--sans); color: #fff; background: var(--blue); border: 0; border-radius: 2px; padding: 1rem 1.25rem; cursor: pointer; margin-top: 0.4rem; }
+.go:hover { background: var(--blue-deep); }
+.go[disabled] { background: var(--rule); color: var(--muted); cursor: not-allowed; }
+.say { min-height: 1.5rem; margin: 0.8rem 0 0; }
+.say.bad { color: var(--bad); }
+.sheet { border: 1px solid var(--ink); }
+.sheet h2 { background: var(--band); margin: 0; padding: 0.85rem 1rem; border-bottom: 1px solid var(--ink); font-size: 1.125rem; }
+.sheet dl { margin: 0; }
+.row { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); gap: 1rem; padding: 0.6rem 1rem; border-bottom: 1px solid var(--rule); }
+.row dt { font: 400 0.9375rem/1.5 var(--mono); }
+.row dd { margin: 0; overflow-wrap: anywhere; }
+.row dd.live { font-weight: 600; color: var(--blue-deep); }
+.row dd.empty { font-weight: 400; color: var(--muted); }
+.absent { padding: 0.9rem 1rem 1rem; }
+.absent p { margin: 0 0 0.35rem; font-weight: 600; }
+.absent ul { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 1.5rem; color: var(--muted); }
+.absent li { text-decoration: line-through; text-decoration-thickness: 1px; }
+.made { border: 2px solid var(--blue); padding: 1.1rem 1.1rem 1.2rem; margin: 2.5rem 0 0; }
+.made h2 { margin-bottom: 0.5rem; }
+.made .tok { font: 700 1.0625rem/1.4 var(--mono); overflow-wrap: anywhere; margin: 0 0 0.9rem; }
+.made .acts { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.made .acts a, .made .acts button { font: 600 1rem/1.2 var(--sans); color: var(--ink); background: var(--paper); border: 1px solid var(--ink); border-radius: 2px; padding: 0.6rem 0.9rem; text-decoration: none; cursor: pointer; }
+.made .acts a:hover, .made .acts button:hover { background: var(--band); }
+.more { margin: 4.5rem 0 0; padding: 2.5rem 0 0; border-top: 1px solid var(--ink); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 2.5rem; }
+.steps { margin: 0; padding: 0 0 0 1.3rem; }
+.steps li { margin: 0 0 0.6rem; padding-left: 0.2rem; }
+.qa dt { font-weight: 800; margin: 0 0 0.25rem; }
+.qa dd { margin: 0 0 1.2rem; max-width: 38rem; }
+.foot { margin: 4rem 0 0; padding: 1.5rem 0 3rem; border-top: 1px solid var(--rule); color: var(--muted); font-size: 0.9375rem; }
+.foot p { margin: 0 0 0.5rem; max-width: 46rem; }
+.foot .mono { font-family: var(--mono); overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+@media (max-width: 52rem) {
+  .bench, .more { grid-template-columns: minmax(0, 1fr); }
+  h1 { margin-top: 2rem; }
+  .row { grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0.6rem; }
+  .absent ul { columns: 1; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <span class="mark">PlainToken</span>
+    <span class="who" id="who">Base network</span>
+  </header>
+
+  <p class="notice" id="notlive" hidden>This page is not live yet: the contract address has not been set. Nothing can be created from here.</p>
+
+  <main>
+    <h1>A token with nothing hidden.</h1>
+    <p class="lede">Create an ERC-20 token on Base in one transaction. The supply is fixed when it is created. There is no owner, no later minting and no fee on transfers. The whole contract is the ten functions listed here.</p>
+
+    <div class="bench">
+      <form id="form" novalidate>
+        <h2>Your token</h2>
+        <div class="field">
+          <label for="name">Name</label>
+          <input id="name" name="name" autocomplete="off" maxlength="64" placeholder="Harbor Coin">
+        </div>
+        <div class="pair">
+          <div class="field">
+            <label for="symbol">Symbol</label>
+            <input id="symbol" name="symbol" autocomplete="off" maxlength="16" placeholder="HARB">
+          </div>
+          <div class="field">
+            <label for="decimals">Decimals</label>
+            <input id="decimals" name="decimals" inputmode="numeric" autocomplete="off" value="18">
+          </div>
+        </div>
+        <div class="field">
+          <label for="supply">Total supply</label>
+          <input id="supply" name="supply" inputmode="decimal" autocomplete="off" placeholder="1,000,000,000">
+          <p class="hint">In whole tokens. It can never be increased afterwards.</p>
+        </div>
+        <div class="field">
+          <label for="to">Address that receives the whole supply</label>
+          <input id="to" name="to" class="addr" autocomplete="off" spellcheck="false" placeholder="0x…">
+          <p class="hint">Filled with your wallet when you connect. Check every character if you change it.</p>
+        </div>
+        <button class="go" id="go" type="submit">Connect wallet</button>
+        <p class="say" id="say" role="status" aria-live="polite"></p>
+      </form>
+
+      <section class="sheet" aria-labelledby="sheet-h">
+        <h2 id="sheet-h">What will exist on Base</h2>
+        <dl>
+          <div class="row"><dt>name()</dt><dd id="s-name" class="empty">the name you type</dd></div>
+          <div class="row"><dt>symbol()</dt><dd id="s-symbol" class="empty">the symbol you type</dd></div>
+          <div class="row"><dt>decimals()</dt><dd id="s-decimals" class="live">18</dd></div>
+          <div class="row"><dt>totalSupply()</dt><dd id="s-supply" class="empty">the supply you type, fixed</dd></div>
+          <div class="row"><dt>balanceOf()</dt><dd id="s-to" class="empty">the whole supply, at the address you name</dd></div>
+          <div class="row"><dt>transfer()</dt><dd>a holder sends his tokens</dd></div>
+          <div class="row"><dt>approve()<br>allowance()<br>transferFrom()</dt><dd>a holder lets an app or exchange move a set amount</dd></div>
+          <div class="row"><dt>burn()</dt><dd>a holder destroys his own tokens; the supply shrinks</dd></div>
+        </dl>
+        <div class="absent">
+          <p>Not in the contract</p>
+          <ul>
+            <li>an owner</li>
+            <li>minting more later</li>
+            <li>a fee on transfers</li>
+            <li>pausing</li>
+            <li>blacklists</li>
+            <li>upgrades</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    <section class="made" id="made" hidden aria-live="polite">
+      <h2>Token created</h2>
+      <p class="tok" id="made-addr"></p>
+      <div class="acts">
+        <a id="made-link" href="#" target="_blank" rel="noopener">View on BaseScan</a>
+        <button type="button" id="made-add">Add to wallet</button>
+        <button type="button" id="made-copy">Copy address</button>
+      </div>
+    </section>
+
+    <div class="more">
+      <section>
+        <h2>How it works</h2>
+        <ol class="steps">
+          <li>Connect a wallet that holds a little ETH on Base.</li>
+          <li>Type the name, symbol and supply.</li>
+          <li>Confirm one transaction in your wallet. It pays the fee shown on the button and Base's own network fee.</li>
+          <li>The token's address appears here. The supply is already at the address you named.</li>
+        </ol>
+      </section>
+      <dl class="qa">
+        <dt>Can anyone create more of my token later?</dt>
+        <dd>No. The contract has no function that creates tokens after the first moment, and no owner who could add one.</dd>
+        <dt>What does it cost?</dt>
+        <dd id="qa-fee">A flat fee per token, shown on the button before you confirm, plus Base's network fee of a few cents.</dd>
+        <dt>What if the transaction fails?</dt>
+        <dd>Then nothing is created and the fee is not taken. Only Base's network fee for the failed attempt is spent.</dd>
+        <dt>What does this tool not do?</dt>
+        <dd>It does not give a token value, list it anywhere or add liquidity. It creates the contract and hands you the supply.</dd>
+      </dl>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <p id="foot-contract" hidden>Factory contract on Base: <a id="foot-link" class="mono" href="#" target="_blank" rel="noopener"></a></p>
+    <p id="foot-src" hidden><a id="foot-src-link" href="#" target="_blank" rel="noopener">Source code of the contract and of this page</a></p>
+    <p>This page stores nothing about you and uses no cookies. You are responsible for what you do with a token you create and for the rules where you live.</p>
+  </footer>
+</div>
+
+<script>
+"use strict";
+const CONFIG = {
+  chainId: 8453,
+  factory: "0x0000000000000000000000000000000000000000",
+  rpc: "https://mainnet.base.org",
+  explorer: "https://basescan.org",
+  repo: "https://github.com/mohammadghsemi123/plaintoken"
+};
+const SEL_FEE = "0xddca3f43", SEL_CREATE = "0xb604ad72";
+const TOPIC_CREATED = "0x2556fbd86a01669418eb7950b17e7439fc35676c784ec90149fc0a38be19c2c9";
+const MAX_UINT = (1n << 256n) - 1n;
+const CHAIN_HEX = "0x" + CONFIG.chainId.toString(16);
+const LIVE = /^0x[0-9a-fA-F]{40}$/.test(CONFIG.factory) && !/^0x0{40}$/.test(CONFIG.factory);
+const $ = id => document.getElementById(id);
+let provider = null, account = null, chainOk = false, fee = null, busy = false, lastAuto = "", made = null;
+
+// ---- bytes
+const word = v => BigInt(v).toString(16).padStart(64, "0");
+const utf8 = s => new TextEncoder().encode(s);
+function encString(bytes) {
+  const body = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+  return word(bytes.length) + body.padEnd(Math.ceil(bytes.length / 32) * 64, "0");
+}
+function encodeCreate(name, symbol, decimals, supply, to) {
+  const n = encString(utf8(name)), s = encString(utf8(symbol));
+  return SEL_CREATE + word(0xa0) + word(0xa0 + n.length / 2) + word(decimals) + word(supply) + to.slice(2).toLowerCase().padStart(64, "0") + n + s;
+}
+function parseUnits(text, dec) {
+  const t = String(text).replace(/[,\s_]/g, "");
+  if (!/^\d+(\.\d+)?$/.test(t)) return null;
+  const parts = t.split("."), frac = parts[1] || "";
+  if (frac.length > dec) return null;
+  return BigInt(parts[0] + frac.padEnd(dec, "0"));
+}
+const group = s => s.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+function ethText(wei) {
+  const s = wei.toString().padStart(19, "0");
+  const frac = s.slice(-18).replace(/0+$/, "");
+  return group(s.slice(0, -18)) + (frac ? "." + frac : "") + " ETH";
+}
+
+// ---- reading the form
+function readForm() {
+  const name = $("name").value.trim(), symbol = $("symbol").value.trim(), dtext = $("decimals").value.trim(), to = $("to").value.trim();
+  const bad = (id, why) => ({ ok: false, id, why });
+  if (!name) return bad("name", "Type a name for the token.");
+  if (utf8(name).length > 64) return bad("name", "The name is too long. It can be 64 bytes at most (about 64 Latin letters).");
+  if (!symbol) return bad("symbol", "Type a symbol, for example HARB.");
+  if (utf8(symbol).length > 16) return bad("symbol", "The symbol is too long. It can be 16 bytes at most.");
+  if (!/^\d{1,2}$/.test(dtext) || Number(dtext) > 18) return bad("decimals", "Decimals must be a whole number from 0 to 18. Most tokens use 18.");
+  const decimals = Number(dtext), supply = parseUnits($("supply").value, decimals);
+  if (supply === null) return bad("supply", "Type the supply as a number, for example 1,000,000. It can have at most " + decimals + " digits after the point.");
+  if (supply <= 0n) return bad("supply", "The supply must be more than zero.");
+  if (supply > MAX_UINT) return bad("supply", "That supply is larger than a token contract can hold. Use a smaller number or fewer decimals.");
+  if (!/^0x[0-9a-fA-F]{40}$/.test(to)) return bad("to", "The receiving address must be 0x followed by 40 characters.");
+  if (/^0x0{40}$/.test(to)) return bad("to", "The receiving address cannot be the zero address.");
+  return { ok: true, name, symbol, decimals, supply, to };
+}
+
+// ---- the sheet that mirrors the form
+function sheet() {
+  const set = (id, text, live) => { const el = $(id); el.textContent = text; el.className = live ? "live" : "empty"; };
+  const name = $("name").value.trim(), symbol = $("symbol").value.trim(), dtext = $("decimals").value.trim(), to = $("to").value.trim();
+  set("s-name", name || "the name you type", !!name);
+  set("s-symbol", symbol || "the symbol you type", !!symbol);
+  const dok = /^\d{1,2}$/.test(dtext) && Number(dtext) <= 18;
+  set("s-decimals", dok ? String(Number(dtext)) : "a whole number from 0 to 18", dok);
+  const raw = $("supply").value.replace(/[,\s_]/g, "");
+  const sok = dok && /^\d+(\.\d+)?$/.test(raw) && parseUnits(raw, Number(dtext)) !== null;
+  set("s-supply", sok ? group(raw.split(".")[0]) + (raw.includes(".") ? "." + raw.split(".")[1] : "") + (symbol ? " " + symbol : "") + ", fixed" : "the supply you type, fixed", sok);
+  const tok = /^0x[0-9a-fA-F]{40}$/.test(to);
+  set("s-to", tok ? "the whole supply, at " + to : "the whole supply, at the address you name", tok);
+}
+
+// ---- the chain
+async function publicRead(method, params) {
+  const r = await fetch(CONFIG.rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+  const j = await r.json();
+  if (j.error) throw new Error(j.error.message || "the network refused the request");
+  return j.result;
+}
+const read = (method, params) => (provider && chainOk ? provider.request({ method, params }) : publicRead(method, params));
+async function loadFee() {
+  const r = await read("eth_call", [{ to: CONFIG.factory, data: SEL_FEE }, "latest"]);
+  if (!/^0x[0-9a-fA-F]{64}$/.test(r || "")) throw new Error("the contract did not answer");
+  fee = BigInt(r);
+}
+async function checkChain() {
+  chainOk = parseInt(await provider.request({ method: "eth_chainId" }), 16) === CONFIG.chainId;
+}
+async function switchChain() {
+  try {
+    await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN_HEX }] });
+  } catch (e) {
+    if (!e || e.code !== 4902) throw e;
+    await provider.request({ method: "wallet_addEthereumChain", params: [{ chainId: CHAIN_HEX, chainName: "Base", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+      rpcUrls: ["https://mainnet.base.org"], blockExplorerUrls: ["https://basescan.org"] }] });
+  }
+  await checkChain();
+}
+function setAccount(a) {
+  account = a || null;
+  const to = $("to");
+  if (account && (!to.value.trim() || to.value.trim() === lastAuto)) { to.value = account; lastAuto = account; }
+  sheet();
+}
+async function connect() {
+  provider = window.ethereum || null;
+  if (!provider) return say("No wallet was found in this browser. Open this page in a browser that has a wallet such as MetaMask or Coinbase Wallet, or in the browser inside your wallet app.", true);
+  const list = await provider.request({ method: "eth_requestAccounts" });
+  if (!list || !list.length) return say("The wallet did not share an account.", true);
+  if (provider.on && !provider.__pt) {
+    provider.__pt = true;
+    provider.on("accountsChanged", l => { setAccount(l && l[0]); render(); });
+    provider.on("chainChanged", () => { checkChain().then(render, render); });
+  }
+  setAccount(list[0]);
+  await checkChain();
+  say(chainOk ? "" : "Your wallet is on another network. Switch it to Base to continue.");
+}
+async function receipt(hash) {
+  for (let i = 0; i < 80; i++) {
+    const rc = await read("eth_getTransactionReceipt", [hash]).catch(() => null);
+    if (rc) return rc;
+    await new Promise(r => setTimeout(r, window.__ptFast ? 50 : 1500));
+  }
+  return null;
+}
+async function createToken() {
+  const v = readForm();
+  for (const id of ["name", "symbol", "decimals", "supply", "to"]) $(id).removeAttribute("aria-invalid");
+  if (!v.ok) { $(v.id).setAttribute("aria-invalid", "true"); $(v.id).focus(); return say(v.why, true); }
+  await loadFee();
+  const tx = { from: account, to: CONFIG.factory, data: encodeCreate(v.name, v.symbol, v.decimals, v.supply, v.to), value: "0x" + fee.toString(16) };
+  say("Confirm the transaction in your wallet. It pays " + ethText(fee) + " and Base's network fee.");
+  let hash;
+  try {
+    hash = await provider.request({ method: "eth_sendTransaction", params: [tx] });
+  } catch (e) {
+    if (e && e.code === 4001) return say("You declined the transaction in your wallet. Nothing was created and nothing was paid.", true);
+    return say("The wallet did not send the transaction" + (e && e.message ? " (" + String(e.message).slice(0, 140) + ")" : "") + ". Nothing was created.", true);
+  }
+  say("Sent. Waiting for Base to confirm it.");
+  const rc = await receipt(hash);
+  const txUrl = CONFIG.explorer + "/tx/" + hash;
+  if (!rc) return sayLink("Base has not confirmed the transaction yet. ", "Follow it on BaseScan", txUrl, true);
+  const log = rc.status === "0x1" && (rc.logs || []).find(l => l.address.toLowerCase() === CONFIG.factory.toLowerCase() && l.topics[0] === TOPIC_CREATED);
+  if (!log) return sayLink("The transaction failed on Base. Nothing was created and the fee was not taken. ", "See the transaction", txUrl, true);
+  made = { address: "0x" + log.topics[1].slice(26), symbol: v.symbol, decimals: v.decimals };
+  $("made-addr").textContent = made.address;
+  $("made-link").href = CONFIG.explorer + "/token/" + made.address;
+  $("made").hidden = false;
+  $("made").scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+  say("Token created. Its address is shown below.");
+}
+
+// ---- the page
+function say(text, bad) { const el = $("say"); el.textContent = text || ""; el.className = bad ? "say bad" : "say"; }
+function sayLink(text, label, href, bad) {
+  say(text, bad);
+  const a = document.createElement("a"); a.href = href; a.target = "_blank"; a.rel = "noopener"; a.textContent = label;
+  $("say").appendChild(a);
+}
+function render() {
+  const go = $("go");
+  $("who").textContent = account ? account + (chainOk ? " on Base" : " on another network") : "Base network";
+  go.disabled = busy || !LIVE;
+  go.textContent = busy ? "Working" : !account ? "Connect wallet" : !chainOk ? "Switch to Base" : "Create token" + (fee !== null ? " (" + ethText(fee) + ")" : "");
+  if (fee !== null) $("qa-fee").textContent = "A flat fee of " + ethText(fee) + " per token, shown on the button before you confirm, plus Base's network fee of a few cents.";
+}
+async function act() {
+  if (busy || !LIVE) return;
+  busy = true; render();
+  try {
+    if (!account) await connect();
+    else if (!chainOk) { await switchChain(); say(chainOk ? "" : "The wallet is still on another network."); }
+    else await createToken();
+    if (account && chainOk && fee === null) await loadFee();
+  } catch (e) {
+    say(e && e.code === 4001 ? "You declined the request in your wallet." : "That did not work" + (e && e.message ? " (" + String(e.message).slice(0, 140) + ")" : "") + ". Nothing was created.", true);
+  }
+  busy = false; render();
+}
+$("form").addEventListener("submit", e => { e.preventDefault(); act(); });
+for (const id of ["name", "symbol", "decimals", "supply", "to"]) $(id).addEventListener("input", () => { $(id).removeAttribute("aria-invalid"); sheet(); });
+$("made-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(made.address); $("made-copy").textContent = "Address copied"; } catch (e) { $("made-copy").textContent = "Select the address above to copy it"; }
+});
+$("made-add").addEventListener("click", async () => {
+  try {
+    await provider.request({ method: "wallet_watchAsset", params: { type: "ERC20", options: { address: made.address, symbol: made.symbol.slice(0, 11), decimals: made.decimals } } });
+    $("made-add").textContent = "Added to wallet";
+  } catch (e) { $("made-add").textContent = "The wallet did not add it"; }
+});
+if (LIVE) {
+  $("foot-contract").hidden = false; $("foot-link").textContent = CONFIG.factory; $("foot-link").href = CONFIG.explorer + "/address/" + CONFIG.factory;
+  loadFee().then(render, () => {});
+} else {
+  $("notlive").hidden = false;
+}
+if (CONFIG.repo) { $("foot-src").hidden = false; $("foot-src-link").href = CONFIG.repo; }
+window.__plaintoken = { encodeCreate, parseUnits, ethText };
+sheet(); render();
+</script>
+</body>
+</html>
